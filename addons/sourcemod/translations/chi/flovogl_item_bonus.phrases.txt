@@ -1,0 +1,22 @@
+"Phrases"
+{
+	"Tag"
+	{
+		"chi"		"[{olive}!{default}]"
+	}
+
+	"ItemBonus"
+	{
+		"chi"		"{blue}生还者{default}完成时剩余{orange}{1}{default}个治疗物品: {green}-{2}秒{default}, 最终用时 {orange}{3}{default}:{orange}{4}"
+	}
+
+	"ItemBonusHeld"
+	{
+		"chi"		"当前持有治疗物品: {orange}{1}{default} (倒满所有油桶可{green}-{2}秒{default})"
+	}
+
+	"RoundEndTime"
+	{
+		"chi"		"该回合提前结束: {blue}生还者{default}已无法超过{orange}对方{default}的最终用时."
+	}
+}

@@ -1,0 +1,22 @@
+"Phrases"
+{
+	"Tag"
+	{
+		"es"		"[{olive}!{default}]"
+	}
+
+	"ItemBonus"
+	{
+		"es"		"{blue}Supervivientes{default} terminaron con {orange}{1}{default} objetos de curación: {green}-{2}s{default}, tiempo final {orange}{3}{default}:{orange}{4}"
+	}
+
+	"ItemBonusHeld"
+	{
+		"es"		"Objetos de curación en mano: {orange}{1}{default} ({green}-{2}s{default} si vierten todas las latas)"
+	}
+
+	"RoundEndTime"
+	{
+		"es"		"Ronda Terminada: {blue}Supervivientes{default} ya no pueden superar el tiempo final de sus {orange}oponentes{default}."
+	}
+}
