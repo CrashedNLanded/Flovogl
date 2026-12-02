@@ -19,4 +19,14 @@
 	{
 		"chi"		"该回合提前结束: {blue}生还者{default}已无法超过{orange}对方{default}的最终用时."
 	}
+
+	"BonusUpdate"
+	{
+		"chi"		"已使用治疗物品. {blue}生还者{default}持有{orange}{1}{default}个治疗物品: 倒满所有油桶可{green}-{2}秒{default}"
+	}
+
+	"LimitUpdate"
+	{
+		"chi"		"已使用治疗物品. {blue}生还者{default}新的时间上限: {orange}{1}{default}:{orange}{2}{default} (持有{orange}{3}{default}个物品, {green}+{4}秒{default})"
+	}
 }

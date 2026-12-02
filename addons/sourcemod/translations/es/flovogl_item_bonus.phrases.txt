@@ -19,4 +19,14 @@
 	{
 		"es"		"Ronda Terminada: {blue}Supervivientes{default} ya no pueden superar el tiempo final de sus {orange}oponentes{default}."
 	}
+
+	"BonusUpdate"
+	{
+		"es"		"Curación usada. {blue}Supervivientes{default} tienen {orange}{1}{default} objetos de curación: bonus ahora {green}-{2}s{default} si vierten todas las latas"
+	}
+
+	"LimitUpdate"
+	{
+		"es"		"Curación usada. Nuevo tiempo límite de los {blue}Supervivientes{default}: {orange}{1}{default}:{orange}{2}{default} ({orange}{3}{default} objetos, {green}+{4}s{default})"
+	}
 }

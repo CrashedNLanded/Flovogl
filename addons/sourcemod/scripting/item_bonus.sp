@@ -49,7 +49,7 @@ public Plugin myinfo =
 	name		= "[L4D2] Flovogl Item Bonus",
 	author		= "Softzao",
 	description = "Leftover pills/adrenaline reduce the final time of a team that pours every can.",
-	version		= "1.0.0",
+	version		= "1.1.0",
 	url			= "https://github.com/Softzao/Flovogl"
 };
 
@@ -74,6 +74,8 @@ public void OnPluginStart()
 	HookEvent("scavenge_round_finished", Event_ScavRoundEnd, EventHookMode_PostNoCopy);
 	HookEvent("scavenge_match_finished", Event_ScavRoundEnd, EventHookMode_PostNoCopy);
 	HookEvent("round_end", Event_ScavRoundEnd, EventHookMode_PostNoCopy);
+	HookEvent("pills_used", Event_PillsUsed);
+	HookEvent("adrenaline_used", Event_AdrenalineUsed);
 
 	RegConsoleCmd("sm_bonus", Cmd_Bonus, "Shows how many healing items your team holds and what they are worth.");
 }
@@ -144,6 +146,53 @@ public void Event_ScavRoundStart(Event hEvent, const char[] name, bool dontBroad
 public void Event_ScavRoundEnd(Event hEvent, const char[] name, bool dontBroadcast)
 {
 	ResetHalf();
+}
+
+public void Event_PillsUsed(Event hEvent, const char[] name, bool dontBroadcast)
+{
+	if (g_cvarBonusTypes.IntValue & ITEM_BONUS_PILLS)
+		RequestFrame(Frame_AnnounceItemUsed);
+}
+
+public void Event_AdrenalineUsed(Event hEvent, const char[] name, bool dontBroadcast)
+{
+	if (g_cvarBonusTypes.IntValue & ITEM_BONUS_ADRENALINE)
+		RequestFrame(Frame_AnnounceItemUsed);
+}
+
+/**
+ * Runs one frame after a counted healing item is used, so the item is gone from
+ * the survivor's inventory before counting.
+ * Second-half team chasing a full first half: announces their new time limit.
+ * Anyone else: announces their team's new potential bonus.
+ */
+void Frame_AnnounceItemUsed()
+{
+	if (!g_bInRound || g_bBonusApplied)
+		return;
+
+	float flPerItem = g_cvarBonus.FloatValue;
+	if (flPerItem <= 0.0)
+		return;
+
+	int	  iItems = CountHeldHealItems();
+	float flBonus = flPerItem * float(iItems);
+
+	if (g_bOwnDeadline)
+	{
+		// Limit shown on the same clock as the round time: first team's final time + current potential bonus.
+		float flLimit = g_flBaseDeadline - SAFETY_BUFFER_TIME - GameRules_GetPropFloat("m_flRoundStartTime") + flBonus;
+		if (flLimit < 0.0)
+			flLimit = 0.0;
+
+		int	  iMinutes	= RoundToFloor(flLimit) / 60;
+		float flSeconds = flLimit - 60.0 * float(iMinutes);
+		CPrintToChatAll("%t %t", "Tag", "LimitUpdate", iMinutes, flSeconds, iItems, flBonus);
+	}
+	else
+	{
+		CPrintToChatAll("%t %t", "Tag", "BonusUpdate", iItems, flBonus);
+	}
 }
 
 /*****************************************************************

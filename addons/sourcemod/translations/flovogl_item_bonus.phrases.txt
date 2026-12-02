@@ -21,4 +21,16 @@
 	{
 		"en"		"Round Ended: {blue}Survivors{default} can no longer beat their {orange}opponents'{default} final time."
 	}
+
+	"BonusUpdate"
+	{
+		"#format"	"{1:d},{2:.1f}"
+		"en"		"Med used. {blue}Survivors{default} hold {orange}{1}{default} healing items: bonus is now {green}-{2}s{default} if they pour every can"
+	}
+
+	"LimitUpdate"
+	{
+		"#format"	"{1:d},{2:.2f},{3:d},{4:.1f}"
+		"en"		"Med used. {blue}Survivors{default}' new time limit: {orange}{1}{default}:{orange}{2}{default} ({orange}{3}{default} items held, {green}+{4}s{default})"
+	}
 }
