@@ -22,14 +22,16 @@
 #include <left4dhooks>
 #include <colors>
 
-#define SAFETY_BUFFER_TIME		1.0
 
 #define ITEM_BONUS_PILLS		(1 << 0)
 #define ITEM_BONUS_ADRENALINE	(1 << 1)
 
+#define ANNOUNCE_DELAY			0.5		// wait between "<player> used heal" and the time line
+
 ConVar
 	g_cvarBonus,
 	g_cvarBonusTypes,
+	g_cvarSound,
 	g_cvarQuickEnd;		// l4d2_enable_scavenge_quick_end (from scavenge_quick_end)
 
 bool
@@ -42,14 +44,21 @@ float
 	g_flBaseDeadline;		// game time the second team passes the first team's (adjusted) time
 
 int
-	g_iQuickEndOldValue;
+	g_iQuickEndOldValue,
+	g_iLastCount,			// team's held-med count at the last check
+	g_iPickupCount,			// meds picked up in the current pickup window
+	g_iPickupUserId;		// first picker in the current pickup window
+
+Handle
+	g_hPickupTimer,			// groups pickups that happen together (e.g. starting items)
+	g_hTimeLineTimer;		// the delayed "Time bonus / Time to beat" line
 
 public Plugin myinfo =
 {
 	name		= "[L4D2] Flovogl Item Bonus",
 	author		= "Softzao",
 	description = "Leftover pills/adrenaline reduce the final time of a team that pours every can.",
-	version		= "1.1.0",
+	version		= "1.2.0",
 	url			= "https://github.com/Softzao/Flovogl"
 };
 
@@ -69,6 +78,7 @@ public void OnPluginStart()
 
 	g_cvarBonus		 = CreateConVar("l4d2_scavenge_item_bonus", "5.0", "Seconds taken off a team's final time for each healing item held by living survivors when they pour the last can. 0 = off", FCVAR_NOTIFY, true, 0.0);
 	g_cvarBonusTypes = CreateConVar("l4d2_scavenge_item_bonus_types", "3", "Items that count for the bonus: 1 = pain pills, 2 = adrenaline, 3 = both", FCVAR_NOTIFY, true, 1.0, true, 3.0);
+	g_cvarSound		 = CreateConVar("l4d2_scavenge_item_bonus_sound", "ui/littlereward.wav", "Sound played to everyone on med announcements. Empty = no sound");
 
 	HookEvent("scavenge_round_start", Event_ScavRoundStart, EventHookMode_PostNoCopy);
 	HookEvent("scavenge_round_finished", Event_ScavRoundEnd, EventHookMode_PostNoCopy);
@@ -76,6 +86,8 @@ public void OnPluginStart()
 	HookEvent("round_end", Event_ScavRoundEnd, EventHookMode_PostNoCopy);
 	HookEvent("pills_used", Event_PillsUsed);
 	HookEvent("adrenaline_used", Event_AdrenalineUsed);
+	HookEvent("item_pickup", Event_ItemPickup);
+	HookEvent("player_death", Event_PlayerDeath);
 
 	RegConsoleCmd("sm_bonus", Cmd_Bonus, "Shows how many healing items your team holds and what they are worth.");
 }
@@ -88,6 +100,11 @@ public void OnAllPluginsLoaded()
 public void OnPluginEnd()
 {
 	RestoreQuickEnd();
+}
+
+public void OnMapStart()
+{
+	PrecacheAnnounceSound();
 }
 
 public void OnMapEnd()
@@ -118,6 +135,7 @@ public void Event_ScavRoundStart(Event hEvent, const char[] name, bool dontBroad
 {
 	ResetHalf();
 	g_bInRound = true;
+	RequestFrame(Frame_UpdateBaseline);
 
 	bool bSecondHalf = !hEvent.GetBool("firsthalf");
 	if (!bSecondHalf || g_cvarBonus.FloatValue <= 0.0)
@@ -128,7 +146,7 @@ public void Event_ScavRoundStart(Event hEvent, const char[] name, bool dontBroad
 		return;
 
 	// First team poured every can. Their stored duration already includes their bonus.
-	g_flBaseDeadline = GameRules_GetPropFloat("m_flRoundStartTime") + GetScavengeRoundDuration(3) + SAFETY_BUFFER_TIME;
+	g_flBaseDeadline = GameRules_GetPropFloat("m_flRoundStartTime") + GetScavengeRoundDuration(3);
 	g_bOwnDeadline	 = true;
 
 	// Take over quick end's cut-off for this half.
@@ -151,53 +169,168 @@ public void Event_ScavRoundEnd(Event hEvent, const char[] name, bool dontBroadca
 public void Event_PillsUsed(Event hEvent, const char[] name, bool dontBroadcast)
 {
 	if (g_cvarBonusTypes.IntValue & ITEM_BONUS_PILLS)
-		RequestFrame(Frame_AnnounceItemUsed);
+		RequestFrame(Frame_ItemUsed, hEvent.GetInt("userid"));
 }
 
 public void Event_AdrenalineUsed(Event hEvent, const char[] name, bool dontBroadcast)
 {
 	if (g_cvarBonusTypes.IntValue & ITEM_BONUS_ADRENALINE)
-		RequestFrame(Frame_AnnounceItemUsed);
+		RequestFrame(Frame_ItemUsed, hEvent.GetInt("userid"));
+}
+
+public void Event_ItemPickup(Event hEvent, const char[] name, bool dontBroadcast)
+{
+	char sItem[32];
+	hEvent.GetString("item", sItem, sizeof(sItem));
+
+	int iTypes = g_cvarBonusTypes.IntValue;
+	if (((iTypes & ITEM_BONUS_PILLS) && StrEqual(sItem, "pain_pills"))
+		|| ((iTypes & ITEM_BONUS_ADRENALINE) && StrEqual(sItem, "adrenaline")))
+	{
+		RequestFrame(Frame_ItemPickedUp, hEvent.GetInt("userid"));
+	}
+}
+
+public void Event_PlayerDeath(Event hEvent, const char[] name, bool dontBroadcast)
+{
+	// A dead survivor's meds stop counting; keep the baseline in step so later pickups compare correctly.
+	RequestFrame(Frame_UpdateBaseline);
+}
+
+void Frame_UpdateBaseline()
+{
+	g_iLastCount = CountHeldHealItems();
 }
 
 /**
- * Runs one frame after a counted healing item is used, so the item is gone from
- * the survivor's inventory before counting.
- * Second-half team chasing a full first half: announces their new time limit.
- * Anyone else: announces their team's new potential bonus.
+ * One frame after a counted med is used (so it is gone from the inventory).
+ * "[!] <player> used heal", sound, then the time line after ANNOUNCE_DELAY.
  */
-void Frame_AnnounceItemUsed()
+void Frame_ItemUsed(any userid)
 {
-	if (!g_bInRound || g_bBonusApplied)
+	if (!AnnouncementsActive())
 		return;
 
-	float flPerItem = g_cvarBonus.FloatValue;
-	if (flPerItem <= 0.0)
+	g_iLastCount = CountHeldHealItems();
+
+	int client = GetClientOfUserId(userid);
+	if (client > 0 && IsClientInGame(client))
+		CPrintToChatAll("%t %t", "Tag", "MedUsed", client);
+
+	PlayAnnounceSound();
+	ScheduleTimeLine();
+}
+
+/**
+ * One frame after a counted med is picked up. Only counts if the team now holds
+ * more meds than before, so passing a med to a teammate stays silent.
+ * Pickups within ANNOUNCE_DELAY of each other are grouped into one line.
+ */
+void Frame_ItemPickedUp(any userid)
+{
+	if (!AnnouncementsActive())
 		return;
 
-	int	  iItems = CountHeldHealItems();
-	float flBonus = flPerItem * float(iItems);
+	int iCount = CountHeldHealItems();
+	if (iCount <= g_iLastCount)
+	{
+		g_iLastCount = iCount;
+		return;
+	}
+
+	g_iPickupCount += iCount - g_iLastCount;
+	g_iLastCount = iCount;
+
+	if (g_iPickupUserId == 0)
+		g_iPickupUserId = userid;
+
+	if (g_hPickupTimer == null)
+		g_hPickupTimer = CreateTimer(ANNOUNCE_DELAY, Timer_PickupWindow);
+}
+
+Action Timer_PickupWindow(Handle timer)
+{
+	g_hPickupTimer = null;
+
+	int iPicked = g_iPickupCount;
+	int client	= GetClientOfUserId(g_iPickupUserId);
+	g_iPickupCount	= 0;
+	g_iPickupUserId = 0;
+
+	if (!AnnouncementsActive() || iPicked <= 0)
+		return Plugin_Stop;
+
+	if (iPicked == 1 && client > 0 && IsClientInGame(client))
+		CPrintToChatAll("%t %t", "Tag", "MedPickedUp", client);
+	else
+		CPrintToChatAll("%t %t", "Tag", "MedsPickedUp", iPicked);
+
+	PlayAnnounceSound();
+	ScheduleTimeLine();
+	return Plugin_Stop;
+}
+
+void ScheduleTimeLine()
+{
+	if (g_hTimeLineTimer == null)
+		g_hTimeLineTimer = CreateTimer(ANNOUNCE_DELAY, Timer_TimeLine);
+}
+
+/**
+ * "[!] Time to beat = m:ss.ss" for a second-half team chasing a full first half,
+ * "[!] Time bonus = -Xs" for everyone else. Counted fresh when it prints.
+ */
+Action Timer_TimeLine(Handle timer)
+{
+	g_hTimeLineTimer = null;
+
+	if (!AnnouncementsActive())
+		return Plugin_Stop;
+
+	float flBonus = g_cvarBonus.FloatValue * float(CountHeldHealItems());
 
 	if (g_bOwnDeadline)
 	{
-		// Limit shown on the same clock as the round time: first team's final time + current potential bonus.
-		float flLimit = g_flBaseDeadline - SAFETY_BUFFER_TIME - GameRules_GetPropFloat("m_flRoundStartTime") + flBonus;
+		float flLimit = g_flBaseDeadline - GameRules_GetPropFloat("m_flRoundStartTime") + flBonus;
 		if (flLimit < 0.0)
 			flLimit = 0.0;
 
 		int	  iMinutes	= RoundToFloor(flLimit) / 60;
 		float flSeconds = flLimit - 60.0 * float(iMinutes);
-		CPrintToChatAll("%t %t", "Tag", "LimitUpdate", iMinutes, flSeconds, iItems, flBonus);
+		CPrintToChatAll("%t %t", "Tag", "TimeToBeat", iMinutes, flSeconds);
 	}
 	else
 	{
-		CPrintToChatAll("%t %t", "Tag", "BonusUpdate", iItems, flBonus);
+		CPrintToChatAll("%t %t", "Tag", "TimeBonus", flBonus);
 	}
+
+	return Plugin_Stop;
 }
 
-/*****************************************************************
-			B O N U S
-*****************************************************************/
+bool AnnouncementsActive()
+{
+	return g_bInRound && !g_bBonusApplied && g_cvarBonus.FloatValue > 0.0;
+}
+
+void PrecacheAnnounceSound()
+{
+	char sSound[PLATFORM_MAX_PATH];
+	g_cvarSound.GetString(sSound, sizeof(sSound));
+	if (sSound[0] != '\0')
+		PrecacheSound(sSound, true);
+}
+
+void PlayAnnounceSound()
+{
+	char sSound[PLATFORM_MAX_PATH];
+	g_cvarSound.GetString(sSound, sizeof(sSound));
+	if (sSound[0] == '\0')
+		return;
+
+	PrecacheSound(sSound, true);	// cheap if already precached; covers the sound cvar changing mid-map
+
+	EmitSoundToAll(sSound);
+}
 
 /**
  * Runs just before a pour is added to the score. When this pour fills the
@@ -274,6 +407,12 @@ void EndRound()
 
 void ResetHalf()
 {
+	delete g_hPickupTimer;
+	delete g_hTimeLineTimer;
+	g_iPickupCount	 = 0;
+	g_iPickupUserId	 = 0;
+	g_iLastCount	 = 0;
+
 	g_bInRound		 = false;
 	g_bBonusApplied	 = false;
 	g_bOwnDeadline	 = false;

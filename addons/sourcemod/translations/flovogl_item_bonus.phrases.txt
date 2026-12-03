@@ -22,15 +22,33 @@
 		"en"		"Round Ended: {blue}Survivors{default} can no longer beat their {orange}opponents'{default} final time."
 	}
 
-	"BonusUpdate"
+	"MedUsed"
 	{
-		"#format"	"{1:d},{2:.1f}"
-		"en"		"Med used. {blue}Survivors{default} hold {orange}{1}{default} healing items: bonus is now {green}-{2}s{default} if they pour every can"
+		"#format"	"{1:N}"
+		"en"		"{olive}{1}{default} used heal"
 	}
 
-	"LimitUpdate"
+	"MedPickedUp"
 	{
-		"#format"	"{1:d},{2:.2f},{3:d},{4:.1f}"
-		"en"		"Med used. {blue}Survivors{default}' new time limit: {orange}{1}{default}:{orange}{2}{default} ({orange}{3}{default} items held, {green}+{4}s{default})"
+		"#format"	"{1:N}"
+		"en"		"{olive}{1}{default} picked up heal"
+	}
+
+	"MedsPickedUp"
+	{
+		"#format"	"{1:d}"
+		"en"		"{orange}{1}{default} survivors picked up heal"
+	}
+
+	"TimeBonus"
+	{
+		"#format"	"{1:.1f}"
+		"en"		"Time bonus = {green}-{1}s"
+	}
+
+	"TimeToBeat"
+	{
+		"#format"	"{1:d},{2:05.2f}"
+		"en"		"Time to beat = {orange}{1}:{2}"
 	}
 }

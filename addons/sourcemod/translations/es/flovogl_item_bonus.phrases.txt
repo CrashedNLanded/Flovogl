@@ -20,13 +20,28 @@
 		"es"		"Ronda Terminada: {blue}Supervivientes{default} ya no pueden superar el tiempo final de sus {orange}oponentes{default}."
 	}
 
-	"BonusUpdate"
+	"MedUsed"
 	{
-		"es"		"Curación usada. {blue}Supervivientes{default} tienen {orange}{1}{default} objetos de curación: bonus ahora {green}-{2}s{default} si vierten todas las latas"
+		"es"		"{olive}{1}{default} usó curación"
 	}
 
-	"LimitUpdate"
+	"MedPickedUp"
 	{
-		"es"		"Curación usada. Nuevo tiempo límite de los {blue}Supervivientes{default}: {orange}{1}{default}:{orange}{2}{default} ({orange}{3}{default} objetos, {green}+{4}s{default})"
+		"es"		"{olive}{1}{default} recogió curación"
+	}
+
+	"MedsPickedUp"
+	{
+		"es"		"{orange}{1}{default} supervivientes recogieron curación"
+	}
+
+	"TimeBonus"
+	{
+		"es"		"Bonus de tiempo = {green}-{1}s"
+	}
+
+	"TimeToBeat"
+	{
+		"es"		"Tiempo a superar = {orange}{1}:{2}"
 	}
 }

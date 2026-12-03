@@ -20,13 +20,28 @@
 		"chi"		"该回合提前结束: {blue}生还者{default}已无法超过{orange}对方{default}的最终用时."
 	}
 
-	"BonusUpdate"
+	"MedUsed"
 	{
-		"chi"		"已使用治疗物品. {blue}生还者{default}持有{orange}{1}{default}个治疗物品: 倒满所有油桶可{green}-{2}秒{default}"
+		"chi"		"{olive}{1}{default} 使用了治疗物品"
 	}
 
-	"LimitUpdate"
+	"MedPickedUp"
 	{
-		"chi"		"已使用治疗物品. {blue}生还者{default}新的时间上限: {orange}{1}{default}:{orange}{2}{default} (持有{orange}{3}{default}个物品, {green}+{4}秒{default})"
+		"chi"		"{olive}{1}{default} 拾取了治疗物品"
+	}
+
+	"MedsPickedUp"
+	{
+		"chi"		"{orange}{1}{default}名生还者拾取了治疗物品"
+	}
+
+	"TimeBonus"
+	{
+		"chi"		"时间奖励 = {green}-{1}秒"
+	}
+
+	"TimeToBeat"
+	{
+		"chi"		"需要超过的时间 = {orange}{1}:{2}"
 	}
 }
